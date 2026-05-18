@@ -1,0 +1,14 @@
+{
+  "name": "sales-intelligence-platform",
+  "version": "1.0.0",
+  "description": "Sales Intelligence Platform with Medallion Architecture",
+  "main": "index.js",
+  "scripts": {
+    "etl": "node etl/run-all.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1",
+    "pg": "^8.11.3",
+    "csv-parse": "^5.5.3"
+  }
+}

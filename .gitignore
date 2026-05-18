@@ -1,0 +1,15 @@
+# Environment variables (Sensitive data)
+.env
+
+# Dependencies
+node_modules/
+
+# Reference repositories (Extracted folders)
+sql-data-analytics-project/
+sql-data-warehouse-project/
+
+# IDE & OS files
+.vscode/
+.DS_Store
+dist/
+build/
