@@ -1,53 +1,42 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
-import { 
+import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, Legend, PieChart, Pie, Cell
+  BarChart, Bar, Legend
 } from 'recharts';
-import { LayoutDashboard, TrendingUp, Users, Package, DollarSign } from 'lucide-react';
+import { LayoutDashboard } from 'lucide-react';
+import { fetchDashboardData } from './api';
+import KpiCards from './components/KpiCards';
+import Filters from './components/Filters';
 
 const App = () => {
   const [darkMode, setDarkMode] = useState(false);
-  const [kpis, setKpis] = useState({});
-  const [trends, setTrends] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [topCustomers, setTopCustomers] = useState([]);
-  const [segments, setSegments] = useState([]);
-  const [outliers, setOutliers] = useState([]);
+  const [filters, setFilters] = useState({ year: 'All', category: 'All' });
+  const [data, setData] = useState({
+    kpis: {},
+    trends: [],
+    products: [],
+    topCustomers: [],
+    segments: [],
+    outliers: []
+  });
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [kpiRes, trendRes, prodRes, custRes, segRes, outRes] = await Promise.all([
-          axios.get('/api/sales/kpi'),
-          axios.get('/api/sales/trends'),
-          axios.get('/api/products/performance'),
-          axios.get('/api/customers/top'),
-          axios.get('/api/customers/segments'),
-          axios.get('/api/sales/outliers')
-        ]);
-        setKpis(kpiRes.data);
-        setTrends(trendRes.data.map(item => ({
+    const loadData = async () => {
+      const result = await fetchDashboardData(filters);
+      
+      setData({
+        ...result,
+        trends: result.trends.map(item => ({
           ...item,
-          // Create a unique label like "Dec 2010" for the X-Axis
           displayDate: `${item.month_name.trim().substring(0, 3)} ${item.year}`,
           revenue: Number(item.revenue),
           cumulative: Number(item.cumulative_revenue),
           mom_growth_pct: Number(item.mom_growth_pct)
-        })));
-        setProducts(prodRes.data.map(item => ({
-          ...item,
-          revenue: Number(item.revenue)
-        })));
-        setTopCustomers(custRes.data);
-        setSegments(segRes.data);
-        setOutliers(outRes.data);
-      } catch (err) {
-        console.error("Error fetching dashboard data", err);
-      }
+        }))
+      });
     };
-    fetchData();
-  }, []);
+    loadData();
+  }, [filters]);
 
   const theme = {
     bg: darkMode ? '#1a1a1a' : '#f4f7f6',
@@ -56,8 +45,6 @@ const App = () => {
     border: darkMode ? '#444' : '#eee'
   };
 
-  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
-
   return (
     <div style={{ padding: '20px', backgroundColor: theme.bg, minHeight: '100vh', fontFamily: 'sans-serif', color: theme.text, transition: 'all 0.3s ease' }}>
       <header style={{ marginBottom: '30px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -65,7 +52,7 @@ const App = () => {
           <LayoutDashboard size={32} color={darkMode ? '#3498db' : '#2c3e50'} />
           <h1 style={{ margin: 0 }}>Sales Intelligence</h1>
         </div>
-        <button 
+        <button
           onClick={() => setDarkMode(!darkMode)}
           style={{ padding: '8px 16px', borderRadius: '20px', border: 'none', cursor: 'pointer', backgroundColor: darkMode ? '#f1c40f' : '#2c3e50', color: darkMode ? '#000' : '#fff' }}
         >
@@ -73,65 +60,31 @@ const App = () => {
         </button>
       </header>
 
-      {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '30px' }}>
-        <div style={{ ...cardStyle, backgroundColor: theme.card }}>
-          <DollarSign color="#2ecc71" /> <h3 style={{ color: theme.text }}>Revenue</h3> 
-          <p style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>${Number(kpis.total_revenue || 0).toLocaleString()}</p>
-          {trends.length > 0 && (
-            <span style={{ fontSize: '0.8rem', color: trends[trends.length-1].mom_growth_pct > 0 ? '#27ae60' : '#c0392b' }}>
-              {trends[trends.length-1].mom_growth_pct > 0 ? '▲' : '▼'} {trends[trends.length-1].mom_growth_pct}% MoM
-            </span>
-          )}
-        </div>
-        <div style={{ ...cardStyle, backgroundColor: theme.card }}><Package color="#3498db" /> <h3 style={{ color: theme.text }}>Orders</h3> <p style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>{Number(kpis.total_orders || 0).toLocaleString()}</p></div>
-        <div style={{ ...cardStyle, backgroundColor: theme.card }}><TrendingUp color="#f1c40f" /> <h3 style={{ color: theme.text }}>Avg Order</h3> <p style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>${Number(kpis.avg_order_value || 0).toLocaleString()}</p></div>
-      </div>
+      <Filters filters={filters} setFilters={setFilters} theme={theme} />
+      
+      <KpiCards kpis={data.kpis} trends={data.trends} theme={theme} cardStyle={cardStyle} />
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-        {/* Sales Trend Chart */}
         <div style={{ ...chartCardStyle, backgroundColor: theme.card }}>
           <h3 style={{ color: theme.text }}>Revenue Trends</h3>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={trends} margin={{ left: 30, right: 30, top: 20, bottom: 20 }}>
+            <LineChart data={data.trends} margin={{ left: 30, right: 30, top: 20, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#444' : '#ccc'} vertical={false} />
-              <XAxis 
-                dataKey="displayDate" 
-                stroke={theme.text} 
-                tick={{ fontSize: 10 }} 
-                interval={5} // Show every 5th label to avoid crowding
-              />
-              <YAxis 
-                yAxisId="left" 
-                stroke={theme.text} 
-                width={80} 
-                tickFormatter={(val) => `${(val/1000).toFixed(0)}k`}
-                domain={[0, 'auto']}
-              />
-              <YAxis 
-                yAxisId="right" 
-                orientation="right" 
-                stroke={theme.text} 
-                width={80} 
-                tickFormatter={(val) => `${(val/1000000).toFixed(1)}M`}
-                domain={[0, 'auto']}
-              />
-              <Tooltip 
-                contentStyle={{ backgroundColor: theme.card, color: theme.text, border: `1px solid ${theme.border}` }}
-                labelStyle={{ fontWeight: 'bold', marginBottom: '5px' }}
-              />
+              <XAxis dataKey="displayDate" stroke={theme.text} tick={{ fontSize: 10 }} interval={5} />
+              <YAxis yAxisId="left" stroke={theme.text} width={80} tickFormatter={(val) => `${(val/1000).toFixed(0)}k`} />
+              <YAxis yAxisId="right" orientation="right" stroke={theme.text} width={80} tickFormatter={(val) => `${(val/1000000).toFixed(1)}M`} />
+              <Tooltip contentStyle={{ backgroundColor: theme.card, color: theme.text, border: `1px solid ${theme.border}` }} />
               <Legend />
-              <Line yAxisId="left" type="monotone" dataKey="revenue" name="Monthly" stroke="#3498db" strokeWidth={2} dot={false} connectNulls />
-              <Line yAxisId="right" type="monotone" dataKey="cumulative" name="Cumulative" stroke="#9b59b6" strokeWidth={2} dot={false} connectNulls />
+              <Line yAxisId="left" type="monotone" dataKey="revenue" name="Monthly" stroke="#3498db" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+              <Line yAxisId="right" type="monotone" dataKey="cumulative" name="Cumulative" stroke="#9b59b6" strokeWidth={2} dot={{ r: 3 }} connectNulls />
             </LineChart>
           </ResponsiveContainer>
         </div>
 
-        {/* Customer Segmentation */}
         <div style={{ ...chartCardStyle, backgroundColor: theme.card }}>
           <h3 style={{ color: theme.text }}>Customer Segments</h3>
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={segments}>
+            <BarChart data={data.segments}>
               <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#444' : '#ccc'} />
               <XAxis dataKey="customer_segment" stroke={theme.text} />
               <YAxis stroke={theme.text} />
@@ -143,7 +96,6 @@ const App = () => {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '20px' }}>
-        {/* Top Customers Table */}
         <div style={{ ...chartCardStyle, backgroundColor: theme.card }}>
           <h3 style={{ color: theme.text }}>Top Customers</h3>
           <table style={{ ...tableStyle, color: theme.text }}>
@@ -153,7 +105,7 @@ const App = () => {
               </tr>
             </thead>
             <tbody>
-              {topCustomers.map((cust) => (
+              {data.topCustomers.map((cust) => (
                 <tr key={cust.customer_id} style={{ borderBottom: `1px solid ${theme.border}` }}>
                   <td style={{ padding: '10px' }}>#{cust.revenue_rank}</td>
                   <td>{cust.customer_name}</td>
@@ -165,7 +117,6 @@ const App = () => {
           </table>
         </div>
 
-        {/* Outliers Table */}
         <div style={{ ...chartCardStyle, backgroundColor: theme.card }}>
           <h3 style={{ color: theme.text }}>High Value Orders</h3>
           <table style={{ ...tableStyle, color: theme.text }}>
@@ -175,7 +126,7 @@ const App = () => {
               </tr>
             </thead>
             <tbody>
-              {outliers.map((out) => (
+              {data.outliers.map((out) => (
                 <tr key={out.order_number} style={{ borderBottom: `1px solid ${theme.border}` }}>
                   <td style={{ padding: '10px' }}>{out.order_number}</td>
                   <td>${Number(out.sales_amount).toLocaleString()}</td>
