@@ -11,14 +11,14 @@ router.get('/performance', async (req, res) => {
         p.category, 
         SUM(f.sales_amount) as revenue
       FROM gold.fact_sales f
-      LEFT JOIN gold.dim_products p ON f.product_key = p.product_key
+      JOIN gold.dim_products p ON f.product_key = p.product_key
       LEFT JOIN gold.dim_date d ON f.order_date = d.date
       WHERE 1=1
     `;
     const params = [];
     if (year && year !== 'All') {
       params.push(year);
-      query += ` AND d.year = $1::INT`;
+      query += ` AND d.year = $${params.length}::INT`;
     }
     if (category && category !== 'All') {
       params.push(category);
@@ -33,21 +33,30 @@ router.get('/performance', async (req, res) => {
   }
 });
 
-// Detailed product list for drill-down
+// GET /api/products/list - Detailed product list for drill-down
 router.get('/list', async (req, res) => {
-  const { category } = req.query;
+  const { category, year } = req.query;
   try {
     let query = `
-      SELECT product_name, total_units_sold, total_revenue, pct_of_category_revenue
-      FROM gold.report_products
+      SELECT 
+        p.product_name, 
+        SUM(f.quantity) as total_units_sold, 
+        SUM(f.sales_amount) as total_revenue
+      FROM gold.fact_sales f
+      LEFT JOIN gold.dim_products p ON f.product_key = p.product_key
+      LEFT JOIN gold.dim_date d ON f.order_date = d.date
       WHERE 1=1
     `;
     const params = [];
     if (category && category !== 'All') {
       params.push(category);
-      query += ` AND category = $1`;
+      query += ` AND p.category = $${params.length}`;
     }
-    query += ` ORDER BY total_revenue DESC`;
+    if (year && year !== 'All') {
+      params.push(year);
+      query += ` AND d.year = $${params.length}::INT`;
+    }
+    query += ` GROUP BY p.product_name ORDER BY total_revenue DESC LIMIT 50`;
 
     const result = await pool.query(query, params);
     res.json(result.rows);

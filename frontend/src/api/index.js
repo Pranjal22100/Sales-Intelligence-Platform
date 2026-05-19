@@ -20,3 +20,9 @@ export const fetchDashboardData = async (filters) => {
     outliers: outRes.data
   };
 };
+
+export const fetchProductList = async (filters, category) => {
+  const queryParams = `?year=${filters.year}&category=${category}`;
+  const response = await axios.get(`/api/products/list${queryParams}`);
+  return response.data;
+};

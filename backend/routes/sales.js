@@ -5,7 +5,7 @@ const pool = require('../db/pool');
 // 1. GET /api/sales/trends - Monthly Revenue, Cumulative, and Growth
 router.get('/trends', async (req, res) => {
   const { year } = req.query;
-  console.log(`🔍 Trends Request - Year: ${year}`);
+  
   try {
     let query = `
       SELECT 
@@ -20,11 +20,11 @@ router.get('/trends', async (req, res) => {
     const params = [];
     if (year && year !== 'All') {
       params.push(year);
-      query += ` AND year = $1::INT`;
+      query += ` AND year = $${params.length}::INT`;
     }
-    query += ` ORDER BY year, month`;
+    query += ` ORDER BY year, month_name`;
     
-    console.log('📝 SQL Query:', query);
+    
     const result = await pool.query(query, params);
     res.json(result.rows);
   } catch (err) {
@@ -36,7 +36,7 @@ router.get('/trends', async (req, res) => {
 // 2. GET /api/sales/kpi - Total Summary Metrics with Filters
 router.get('/kpi', async (req, res) => {
   const { year, category } = req.query;
-  console.log(`🔍 KPI Request - Year: ${year}, Category: ${category}`);
+  
   try {
     let query = `
       SELECT 
@@ -51,14 +51,14 @@ router.get('/kpi', async (req, res) => {
     const params = [];
     if (year && year !== 'All') {
       params.push(year);
-      query += ` AND d.year = $1::INT`;
+      query += ` AND d.year = $${params.length}::INT`;
     }
     if (category && category !== 'All') {
       params.push(category);
       query += ` AND p.category = $${params.length}`;
     }
 
-    console.log('📝 SQL Query:', query);
+    
     const result = await pool.query(query, params);
     res.json(result.rows[0]);
   } catch (err) {
@@ -81,7 +81,7 @@ router.get('/outliers', async (req, res) => {
     const params = [];
     if (year && year !== 'All') {
       params.push(year);
-      query += ` AND d.year = $1::INT`;
+      query += ` AND d.year = $${params.length}::INT`;
     }
     if (category && category !== 'All') {
       params.push(category);
